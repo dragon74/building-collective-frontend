@@ -44,3 +44,14 @@ body { margin: 0; background: var(--bg); color: var(--text); }
 button.primary { background: var(--accent); color: #fff; border: none; padding: 0.7rem 1rem; border-radius: 10px; font-size: 1rem; cursor: pointer; }
 button.primary:hover { background: var(--accent-dark); }
 footer { color: var(--muted); font-size: 0.88rem; padding: 1rem 0 2rem; }
+.login-wrap { min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 1rem; }
+.login-card { background: var(--surface); border: 1px solid var(--border); border-radius: 16px; padding: 2rem; max-width: 430px; width: 100%; text-align: center; display: flex; flex-direction: column; gap: 0.9rem; align-items: center; }
+.login-card h1 { margin: 0; font-size: 1.6rem; }
+.login-card p { margin: 0; color: var(--muted); }
+.login-error { color: var(--danger) !important; }
+.google-button { min-height: 44px; display: flex; justify-content: center; }
+.header-side { display: flex; flex-direction: column; gap: 0.5rem; align-items: flex-end; }
+.user-box { display: flex; align-items: center; gap: 0.55rem; font-size: 0.95rem; }
+.user-box small { display: block; color: var(--muted); font-size: 0.8rem; }
+.avatar { width: 34px; height: 34px; border-radius: 50%; }
+.link-button { background: none; border: none; color: var(--accent-dark); cursor: pointer; font-size: 0.95rem; text-decoration: underline; padding: 0.2rem; }

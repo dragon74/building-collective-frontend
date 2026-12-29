@@ -26,10 +26,20 @@ The dev server proxies `/api` to the Spring Boot backend at
 mvn spring-boot:run
 ```
 
-If the backend is unavailable, the UI falls back to built-in demo data
-(one Israel building, one London building) and shows a clear banner.
-Create forms still work locally in demo mode; with the backend running they
-POST to the real API.
+## Login behaviour
+
+- With `VITE_GOOGLE_CLIENT_ID` set (production), the app requires Google
+  Sign-In: no token → Hebrew login screen with the Google button. The Google
+  ID token is exchanged at `POST /api/auth/google` for the backend JWT,
+  stored in `localStorage`; every API call sends it as a Bearer token, and a
+  401 clears the session and returns to the login screen. The header shows
+  the signed-in user and a logout button. There is **no demo fallback** in
+  this mode — if the backend is asleep/unreachable you get a clear
+  "server waking up, retry in a minute" message instead of fake data.
+- Without `VITE_GOOGLE_CLIENT_ID` (plain local dev), the login screen says
+  Google login is not configured yet and offers an explicit demo mode with
+  built-in sample data (one Israel building, one London building) and a
+  clear banner. Create forms do not save in demo mode.
 
 ## Build
 
@@ -39,8 +49,13 @@ npm run build
 
 ## Configuration
 
-Copy `.env.example` to `.env` and set `VITE_API_BASE_URL` if the API is not
-behind the dev proxy (for example `https://api.example.com`).
+Copy `.env.example` to `.env`:
+
+- `VITE_API_BASE_URL` — backend origin if not behind the dev proxy
+  (production: the Render URL, e.g.
+  `https://building-collective-backend.onrender.com`).
+- `VITE_GOOGLE_CLIENT_ID` — Google OAuth Web client ID, same value as the
+  backend's `GOOGLE_CLIENT_ID`. Empty = demo-only mode (see above).
 
 ## Structure
 
@@ -55,7 +70,25 @@ src/
 
 ## Next steps
 
-- Authentication and per-building roles.
+- Per-building roles/authorization (login + audit are done).
 - Photo/PDF upload for defect evidence and energy bills.
 - Country packs: Israel defect-deadline map, London heat-network complaint route.
 - Letter/complaint draft generation with human approval before sending.
+
+## Deployment (Cloudflare Pages, free)
+
+1. Cloudflare dashboard → Workers & Pages → Create → Pages → connect the
+   `building-collective-frontend` GitHub repo.
+2. Build settings: framework preset Vite (or none), build command
+   `npm run build`, output directory `dist`.
+3. Environment variables (Production):
+   `VITE_API_BASE_URL=https://<backend>.onrender.com` and
+   `VITE_GOOGLE_CLIENT_ID=<google-oauth-web-client-id>`.
+4. Deploy. `public/_redirects` gives SPA fallback (`/* /index.html 200`).
+5. Add the resulting `https://<your-site>.pages.dev` URL to the backend's
+   `CORS_ALLOWED_ORIGINS` on Render and to the Google OAuth client's
+   authorized JavaScript origins, then redeploy/restart as needed.
+6. First login may take ~1 min: Render's free service sleeps after ~15 min
+   idle and Neon scales to zero; the login screen says so if it happens.
+
+Full stack steps (Neon, Google OAuth, Render) are in the backend README.

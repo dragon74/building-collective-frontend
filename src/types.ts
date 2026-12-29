@@ -43,3 +43,9 @@ export interface AppData {
   residents: Resident[]; cases: CollectiveCase[]; defects: DefectReport[];
   energyBills: EnergyBill[]; demoMode: boolean;
 }
+
+export interface AuthUser {
+  id: number; email: string; name: string | null; picture: string | null;
+  createdAt: string; lastLoginAt: string | null; loginCount: number; admin: boolean;
+}
+export interface LoginResponse { token: string; user: AuthUser; }

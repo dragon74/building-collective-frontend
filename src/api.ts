@@ -1,25 +1,89 @@
-import type { AppData, Building, CollectiveCase, Dashboard, DefectReport, EnergyBill, Resident, Unit } from './types';
+import type { AppData, AuthUser, Building, CollectiveCase, Dashboard, DefectReport, EnergyBill, LoginResponse, Resident, Unit } from './types';
 
 const API_BASE = (import.meta.env.VITE_API_BASE_URL as string | undefined) ?? '';
+export const GOOGLE_CLIENT_ID = (import.meta.env.VITE_GOOGLE_CLIENT_ID as string | undefined) ?? '';
 
-async function getJson<T>(path: string): Promise<T> {
-  const res = await fetch(`${API_BASE}${path}`);
+const TOKEN_KEY = 'bc_token';
+const USER_KEY = 'bc_user';
+
+export function getToken(): string | null { return localStorage.getItem(TOKEN_KEY); }
+export function getStoredUser(): AuthUser | null {
+  try { const raw = localStorage.getItem(USER_KEY); return raw ? (JSON.parse(raw) as AuthUser) : null; }
+  catch { return null; }
+}
+export function storeSession(token: string, user: AuthUser): void {
+  localStorage.setItem(TOKEN_KEY, token);
+  localStorage.setItem(USER_KEY, JSON.stringify(user));
+}
+export function clearSession(): void {
+  localStorage.removeItem(TOKEN_KEY);
+  localStorage.removeItem(USER_KEY);
+}
+
+export class UnauthorizedError extends Error {}
+export class BackendUnavailableError extends Error {}
+
+function authHeaders(): Record<string, string> {
+  const token = getToken();
+  return token ? { Authorization: `Bearer ${token}` } : {};
+}
+
+async function handle<T>(path: string, res: Response): Promise<T> {
+  if (res.status === 401) {
+    clearSession();
+    window.dispatchEvent(new Event('bc-unauthorized'));
+    throw new UnauthorizedError(`${path} -> 401`);
+  }
   if (!res.ok) throw new Error(`${path} -> ${res.status}`);
   return res.json() as Promise<T>;
+}
+
+async function getJson<T>(path: string): Promise<T> {
+  let res: Response;
+  try { res = await fetch(`${API_BASE}${path}`, { headers: authHeaders() }); }
+  catch { throw new BackendUnavailableError(path); }
+  return handle<T>(path, res);
 }
 
 export async function postJson<T>(path: string, body: unknown): Promise<T> {
-  const res = await fetch(`${API_BASE}${path}`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(body),
-  });
-  if (!res.ok) throw new Error(`${path} -> ${res.status}`);
-  return res.json() as Promise<T>;
+  let res: Response;
+  try {
+    res = await fetch(`${API_BASE}${path}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', ...authHeaders() },
+      body: JSON.stringify(body),
+    });
+  } catch { throw new BackendUnavailableError(path); }
+  return handle<T>(path, res);
 }
 
-/** Load everything from the backend; fall back to demo data if it is down. */
-export async function loadAppData(): Promise<AppData> {
+/** Exchange a Google ID token (credential) for our JWT; stores the session. */
+export async function loginWithGoogle(credential: string): Promise<AuthUser> {
+  let res: Response;
+  try {
+    res = await fetch(`${API_BASE}/api/auth/google`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ credential }),
+    });
+  } catch { throw new BackendUnavailableError('/api/auth/google'); }
+  if (!res.ok) {
+    const body = (await res.json().catch(() => ({}))) as { reason?: string };
+    throw new Error(body.reason ?? `login -> ${res.status}`);
+  }
+  const data = (await res.json()) as LoginResponse;
+  storeSession(data.token, data.user);
+  return data.user;
+}
+
+/**
+ * Load everything from the backend (requires a stored JWT).
+ * Demo data is only used when allowDemo is true — i.e. local/no-client-id
+ * mode explicitly chosen by the user. A deployed site with Google login
+ * configured never silently falls back to demo data.
+ */
+export async function loadAppData(allowDemo = false): Promise<AppData> {
+  if (allowDemo && !getToken()) return demoData();
   try {
     const [dashboard, buildings, cases, defects, energyBills] = await Promise.all([
       getJson<Dashboard>('/api/dashboard'),
@@ -35,8 +99,9 @@ export async function loadAppData(): Promise<AppData> {
       residents.push(...(await getJson<Resident[]>(`/api/buildings/${b.id}/residents`)));
     }
     return { dashboard, buildings, units, residents, cases, defects, energyBills, demoMode: false };
-  } catch {
-    return demoData();
+  } catch (e) {
+    if (allowDemo && e instanceof BackendUnavailableError) return demoData();
+    throw e;
   }
 }
 

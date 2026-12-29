@@ -1,6 +1,26 @@
-import { useEffect, useMemo, useState } from 'react';
-import { loadAppData, postJson } from './api';
-import type { AppData, Building, CollectiveCase, EnergyBill } from './types';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import {
+  BackendUnavailableError, GOOGLE_CLIENT_ID, UnauthorizedError, clearSession,
+  getStoredUser, getToken, loadAppData, loginWithGoogle, postJson,
+} from './api';
+import type { AppData, AuthUser, Building, CollectiveCase, EnergyBill } from './types';
+
+declare global {
+  interface Window {
+    google?: {
+      accounts: {
+        id: {
+          initialize: (config: {
+            client_id: string;
+            callback: (response: { credential: string }) => void;
+          }) => void;
+          renderButton: (el: HTMLElement, options: Record<string, unknown>) => void;
+          disableAutoSelect: () => void;
+        };
+      };
+    };
+  }
+}
 
 type Tab = 'dashboard' | 'buildings' | 'cases' | 'defects' | 'energy';
 
@@ -40,8 +60,30 @@ export default function App() {
   const [data, setData] = useState<AppData | null>(null);
   const [tab, setTab] = useState<Tab>('dashboard');
   const [notice, setNotice] = useState<string>('');
+  const [user, setUser] = useState<AuthUser | null>(() => (getToken() ? getStoredUser() : null));
+  const [demoChosen, setDemoChosen] = useState(false);
+  const [loadError, setLoadError] = useState<string>('');
+  const loginConfigured = GOOGLE_CLIENT_ID.trim() !== '';
+  // Demo mode exists only when Google login is not configured (local dev)
+  // and the user explicitly picks it. Deployed = login required.
+  const allowDemo = !loginConfigured && demoChosen;
 
-  useEffect(() => { loadAppData().then(setData); }, []);
+  useEffect(() => {
+    const onUnauthorized = () => { setUser(null); setData(null); };
+    window.addEventListener('bc-unauthorized', onUnauthorized);
+    return () => window.removeEventListener('bc-unauthorized', onUnauthorized);
+  }, []);
+
+  useEffect(() => {
+    if (!user && !allowDemo) return;
+    setLoadError('');
+    loadAppData(allowDemo).then(setData).catch((e) => {
+      if (e instanceof UnauthorizedError) { setUser(null); setData(null); }
+      else if (e instanceof BackendUnavailableError) {
+        setLoadError('השרת לא מגיב כרגע. בגרסה החינמית הוא נרדם אחרי חוסר פעילות וההתעוררות לוקחת כדקה — נסו שוב בעוד רגע.');
+      } else setLoadError('שגיאה בטעינת הנתונים. נסו שוב.');
+    });
+  }, [user, allowDemo]);
 
   const buildingById = useMemo(() => {
     const map = new Map<number, Building>();
@@ -49,12 +91,44 @@ export default function App() {
     return map;
   }, [data]);
 
-  if (!data) return <div className="loading">טוען…</div>;
-
   async function refresh(message: string) {
     setNotice(message);
-    setData(await loadAppData());
+    try { setData(await loadAppData(allowDemo)); }
+    catch (e) { if (e instanceof UnauthorizedError) { setUser(null); setData(null); } }
   }
+
+  function logout() {
+    clearSession();
+    window.google?.accounts.id.disableAutoSelect();
+    setUser(null);
+    setData(null);
+    setDemoChosen(false);
+  }
+
+  if (!user && !allowDemo) {
+    return (
+      <LoginScreen
+        configured={loginConfigured}
+        onLogin={(u) => { setUser(u); setData(null); }}
+        onDemo={() => setDemoChosen(true)}
+      />
+    );
+  }
+  if (loadError) {
+    return (
+      <div className="login-wrap">
+        <div className="login-card">
+          <h1>כוח קולקטיבי לבניין</h1>
+          <p className="login-error" role="alert">{loadError}</p>
+          <button className="primary" onClick={() => { setData(null); setLoadError(''); setUser(user ? { ...user } : null); }}>
+            ניסיון נוסף
+          </button>
+          <button className="link-button" onClick={logout}>יציאה</button>
+        </div>
+      </div>
+    );
+  }
+  if (!data) return <div className="loading">טוען… (בגרסה החינמית ההתעוררות הראשונה יכולה לקחת כדקה)</div>;
 
   return (
     <div className="app">
@@ -63,9 +137,21 @@ export default function App() {
           <h1>כוח קולקטיבי לבניין</h1>
           <p>Building Collective — ראיות, מועדים, צד שכנגד, פעולה משותפת, תוצאה</p>
         </div>
-        <span className={data.demoMode ? 'badge warn' : 'badge ok'}>
-          {data.demoMode ? 'מצב הדגמה — ה־backend לא מחובר' : 'מחובר ל־backend'}
-        </span>
+        <div className="header-side">
+          <span className={data.demoMode ? 'badge warn' : 'badge ok'}>
+            {data.demoMode ? 'מצב הדגמה — נתונים לדוגמה בלבד' : 'מחובר ל־backend'}
+          </span>
+          {user && (
+            <span className="user-box">
+              {user.picture && <img src={user.picture} alt="" className="avatar" referrerPolicy="no-referrer" />}
+              <span>{user.name ?? user.email}<small>{user.email}</small></span>
+              <button className="link-button" onClick={logout}>יציאה</button>
+            </span>
+          )}
+          {!user && allowDemo && (
+            <button className="link-button" onClick={logout}>חזרה למסך הכניסה</button>
+          )}
+        </div>
       </header>
 
       {notice && <div className="notice" role="status">{notice}</div>}
@@ -87,6 +173,70 @@ export default function App() {
       <footer>
         לא ייעוץ משפטי/הנדסי. מכתבים הם טיוטות לאישור הוועד/האגודה. המערכת לא מחזיקה כספי דיירים.
       </footer>
+    </div>
+  );
+}
+
+function LoginScreen({ configured, onLogin, onDemo }: {
+  configured: boolean;
+  onLogin: (u: AuthUser) => void;
+  onDemo: () => void;
+}) {
+  const buttonRef = useRef<HTMLDivElement>(null);
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    if (!configured) return;
+    let cancelled = false;
+    const script = document.createElement('script');
+    script.src = 'https://accounts.google.com/gsi/client';
+    script.async = true;
+    script.onload = () => {
+      if (cancelled || !window.google || !buttonRef.current) return;
+      window.google.accounts.id.initialize({
+        client_id: GOOGLE_CLIENT_ID,
+        callback: async (response) => {
+          setBusy(true); setError('');
+          try { onLogin(await loginWithGoogle(response.credential)); }
+          catch (e) {
+            setError(e instanceof BackendUnavailableError
+              ? 'השרת מתעורר (גרסה חינמית) — המתינו כדקה ונסו שוב.'
+              : 'הכניסה נכשלה. נסו שוב.');
+          } finally { setBusy(false); }
+        },
+      });
+      window.google.accounts.id.renderButton(buttonRef.current, {
+        theme: 'outline', size: 'large', text: 'signin_with', locale: 'he', width: 280,
+      });
+    };
+    script.onerror = () => { if (!cancelled) setError('לא הצלחנו לטעון את כניסת Google. בדקו חיבור ונסו שוב.'); };
+    document.head.appendChild(script);
+    return () => { cancelled = true; script.remove(); };
+  }, [configured, onLogin]);
+
+  return (
+    <div className="login-wrap">
+      <div className="login-card">
+        <h1>כוח קולקטיבי לבניין</h1>
+        <p>Building Collective — ליקויי בנייה, חשבונות חימום, ופעולה משותפת של דיירים מול צד חזק יותר.</p>
+        {configured ? (
+          <>
+            <p>כדי להיכנס צריך חשבון Google. כל כניסה נרשמת ביומן הכניסות של המערכת.</p>
+            <div ref={buttonRef} className="google-button" />
+            {busy && <p className="muted">מתחבר…</p>}
+          </>
+        ) : (
+          <>
+            <p className="login-error" role="alert">
+              כניסת Google עדיין לא הוגדרה (חסר VITE_GOOGLE_CLIENT_ID).
+              אפשר לצפות במצב הדגמה עם נתונים לדוגמה בלבד.
+            </p>
+            <button className="primary" onClick={onDemo}>כניסה למצב הדגמה</button>
+          </>
+        )}
+        {error && <p className="login-error" role="alert">{error}</p>}
+      </div>
     </div>
   );
 }
