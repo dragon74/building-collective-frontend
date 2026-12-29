@@ -59,3 +59,10 @@ footer { color: var(--muted); font-size: 0.88rem; padding: 1rem 0 2rem; }
 .lang-btn { border: none; background: none; color: var(--muted); padding: 0.35rem 0.85rem; cursor: pointer; font-size: 0.92rem; }
 .lang-btn.active { background: var(--accent); color: #fff; }
 .steps { padding-inline-start: 1.4rem; }
+.form-label { display: flex; flex-direction: column; gap: 0.3rem; font-weight: 600; margin-bottom: 0.8rem; }
+.form-label select, .row-side select { padding: 0.6rem 0.7rem; border: 1px solid var(--border); border-radius: 9px; font-size: 1rem; background: #fff; color: var(--text); }
+.panel.inner { background: var(--bg); margin: 0.5rem 0 1rem; }
+.case-detail { border-top: 1px dashed var(--border); padding: 0.3rem 0 0.6rem; }
+.letter { white-space: pre-wrap; background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 1rem; font-family: inherit; }
+.invite-link { display: block; word-break: break-all; margin: 0.4rem 0; direction: ltr; text-align: start; }
+h3 { margin: 1.1rem 0 0.5rem; font-size: 1.02rem; }

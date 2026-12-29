@@ -1,4 +1,4 @@
-import type { AppData, AuthUser, Building, CollectiveCase, Dashboard, DefectReport, EnergyBill, LoginResponse, Resident, Unit } from './types';
+import type { Announcement, AppData, AuditEvent, AuthUser, Building, BuildingDocument, CaseActivity, CollectiveCase, Dashboard, DefectReport, EnergyBill, Invite, LoginResponse, MaintenanceTask, Member, Resident, SupplierContract, Unit, Vote } from './types';
 
 const API_BASE = (import.meta.env.VITE_API_BASE_URL as string | undefined) ?? '';
 export const GOOGLE_CLIENT_ID = (import.meta.env.VITE_GOOGLE_CLIENT_ID as string | undefined) ?? '';
@@ -57,6 +57,63 @@ export async function postJson<T>(path: string, body: unknown): Promise<T> {
   return handle<T>(path, res);
 }
 
+export async function patchJson<T>(path: string, body: unknown): Promise<T> {
+  let res: Response;
+  try {
+    res = await fetch(`${API_BASE}${path}`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json', ...authHeaders() },
+      body: JSON.stringify(body),
+    });
+  } catch { throw new BackendUnavailableError(path); }
+  return handle<T>(path, res);
+}
+
+export async function putJson<T>(path: string, body: unknown): Promise<T> {
+  let res: Response;
+  try {
+    res = await fetch(`${API_BASE}${path}`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json', ...authHeaders() },
+      body: JSON.stringify(body),
+    });
+  } catch { throw new BackendUnavailableError(path); }
+  return handle<T>(path, res);
+}
+
+export async function deleteJson(path: string): Promise<void> {
+  let res: Response;
+  try { res = await fetch(`${API_BASE}${path}`, { method: 'DELETE', headers: authHeaders() }); }
+  catch { throw new BackendUnavailableError(path); }
+  if (res.status === 401) { clearSession(); window.dispatchEvent(new Event('bc-unauthorized')); throw new UnauthorizedError(path); }
+  if (!res.ok) throw new Error(`${path} -> ${res.status}`);
+}
+
+export function getJsonPublic<T>(path: string): Promise<T> { return getJson<T>(path); }
+
+/** Download an authenticated file (CSV export / JSON export). */
+export async function downloadFile(path: string, filename: string): Promise<void> {
+  const res = await fetch(`${API_BASE}${path}`, { headers: authHeaders() });
+  if (!res.ok) throw new Error(`${path} -> ${res.status}`);
+  const blob = await res.blob();
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url; a.download = filename; a.click();
+  URL.revokeObjectURL(url);
+}
+
+export interface WarrantyResult {
+  countryCode: string; category: string; handoverDate: string;
+  defectYears: number; defectDeadline: string; liabilityDeadline: string;
+  basis: string; disclaimer: string;
+}
+export function fetchWarranty(country: string, category: string, handover: string): Promise<WarrantyResult> {
+  return getJson<WarrantyResult>(`/api/warranty?country=${country}&category=${category}&handover=${handover}`);
+}
+export function fetchCaseActivity(caseId: number): Promise<CaseActivity[]> {
+  return getJson<CaseActivity[]>(`/api/cases/${caseId}/activity`);
+}
+
 /** Exchange a Google ID token (credential) for our JWT; stores the session. */
 export async function loginWithGoogle(credential: string): Promise<AuthUser> {
   let res: Response;
@@ -94,11 +151,41 @@ export async function loadAppData(allowDemo = false): Promise<AppData> {
     ]);
     const units: Unit[] = [];
     const residents: Resident[] = [];
+    const members: Member[] = [];
+    const invites: Invite[] = [];
+    const votes: Vote[] = [];
+    const documents: BuildingDocument[] = [];
+    const contracts: SupplierContract[] = [];
+    const announcements: Announcement[] = [];
+    const tasks: MaintenanceTask[] = [];
+    const audit: AuditEvent[] = [];
+    const pendingInvites = await getJson<Invite[]>('/api/invites/pending').catch(() => []);
     for (const b of buildings) {
       units.push(...(await getJson<Unit[]>(`/api/buildings/${b.id}/units`)));
       residents.push(...(await getJson<Resident[]>(`/api/buildings/${b.id}/residents`)));
+      const settled = await Promise.allSettled([
+        getJson<Member[]>(`/api/buildings/${b.id}/members`),
+        getJson<Invite[]>(`/api/buildings/${b.id}/invites`),
+        getJson<Vote[]>(`/api/buildings/${b.id}/votes`),
+        getJson<BuildingDocument[]>(`/api/buildings/${b.id}/documents`),
+        getJson<SupplierContract[]>(`/api/buildings/${b.id}/contracts`),
+        getJson<Announcement[]>(`/api/buildings/${b.id}/announcements`),
+        getJson<MaintenanceTask[]>(`/api/buildings/${b.id}/tasks`),
+        getJson<AuditEvent[]>(`/api/buildings/${b.id}/audit`),
+      ]);
+      const val = <T,>(i: number): T[] =>
+        settled[i].status === 'fulfilled' ? (settled[i] as PromiseFulfilledResult<T[]>).value : [];
+      members.push(...val<Member>(0).map((m) => ({ ...m, buildingId: b.id })));
+      invites.push(...val<Invite>(1));
+      votes.push(...val<Vote>(2));
+      documents.push(...val<BuildingDocument>(3));
+      contracts.push(...val<SupplierContract>(4));
+      announcements.push(...val<Announcement>(5));
+      tasks.push(...val<MaintenanceTask>(6));
+      audit.push(...val<AuditEvent>(7).map((a) => ({ ...a, buildingId: b.id })));
     }
-    return { dashboard, buildings, units, residents, cases, defects, energyBills, demoMode: false };
+    return { dashboard, buildings, units, residents, cases, defects, energyBills, demoMode: false,
+      members, invites, pendingInvites, votes, documents, contracts, announcements, tasks, audit };
   } catch (e) {
     if (allowDemo && e instanceof BackendUnavailableError) return demoData();
     throw e;
@@ -107,8 +194,8 @@ export async function loadAppData(allowDemo = false): Promise<AppData> {
 
 function demoData(): AppData {
   const buildings: Building[] = [
-    { id: 1, name: 'מגדלי הים התיכון — בניין A', addressLine: 'הרצל 12', city: 'חיפה', countryCode: 'IL', currency: 'ILS', locale: 'he-IL', governanceType: 'VAAD_BAYIT', unitCount: 48, occupiedFrom: '2026-02-01', developerName: 'יזם לדוגמה בע"מ', managingAgentName: null },
-    { id: 2, name: 'Riverside Court', addressLine: '10 Thames Path', city: 'London', countryCode: 'GB', currency: 'GBP', locale: 'en-GB', governanceType: 'RESIDENTS_ASSOCIATION', unitCount: 86, occupiedFrom: '2024-12-01', developerName: 'Example Developer Ltd', managingAgentName: 'Example Managing Agent' },
+    { id: 1, name: 'מגדלי הים התיכון — בניין A', addressLine: 'הרצל 12', city: 'חיפה', countryCode: 'IL', currency: 'ILS', locale: 'he-IL', governanceType: 'VAAD_BAYIT', unitCount: 48, occupiedFrom: '2026-02-01', developerName: 'יזם לדוגמה בע"מ', managingAgentName: null, myRole: 'OWNER', memberCount: 2 },
+    { id: 2, name: 'Riverside Court', addressLine: '10 Thames Path', city: 'London', countryCode: 'GB', currency: 'GBP', locale: 'en-GB', governanceType: 'RESIDENTS_ASSOCIATION', unitCount: 86, occupiedFrom: '2024-12-01', developerName: 'Example Developer Ltd', managingAgentName: 'Example Managing Agent', myRole: 'ADMIN', memberCount: 3 },
   ];
   const units: Unit[] = [
     { id: 1, buildingId: 1, label: '12', floor: 4, entrance: 'A', areaSqm: 104 },
@@ -136,7 +223,27 @@ function demoData(): AppData {
     { id: 3, buildingId: 2, unitId: 5, unitLabel: 'Flat 52', caseId: 2, energyType: 'HEAT', supplier: 'Example Heat Supplier', periodStart: '2026-09-28', periodEnd: '2026-10-28', unitRate: 21.9, standingChargePerDay: 1.4, consumptionKwh: 410, totalAmount: 131.79, estimatedReading: true, deviationPercent: 54.2, anomaly: true, flags: ['UNIT_RATE_ABOVE_MEDIAN', 'ESTIMATED_READING'] },
   ];
   return {
-    dashboard: { buildings: 2, units: units.length, residents: residents.length, openCases: 2, defectReports: defects.length, energyBills: energyBills.length, energyAnomalies: 1, urgentCases: [cases[0]] },
+    dashboard: { buildings: 2, units: units.length, residents: residents.length, openCases: 2, defectReports: defects.length, energyBills: energyBills.length, energyAnomalies: 1, urgentCases: [cases[0]], openVotes: 1, documentsExpiringSoon: 1, contractsRenewingSoon: 1, tasksDueSoon: 1, pendingInvites: 0 },
     buildings, units, residents, cases, defects, energyBills, demoMode: true,
+    members: [
+      { id: 1, buildingId: 1, userId: 1, email: 'dana@example.com', name: 'דנה כהן', role: 'OWNER', createdAt: '2026-12-01T00:00:00Z' },
+    ],
+    invites: [], pendingInvites: [],
+    votes: [
+      { id: 1, buildingId: 1, title: 'האם לאשר מינוי מהנדס בדק משותף?', description: null, deadline: '2027-01-15', closed: false, createdByEmail: 'dana@example.com', createdAt: '2026-12-20T00:00:00Z', options: [{ id: 1, label: 'YES', ballots: 9 }, { id: 2, label: 'NO', ballots: 2 }], totalBallots: 11, myOptionId: null },
+    ],
+    documents: [
+      { id: 1, buildingId: 1, title: 'פוליסת ביטוח מבנה', type: 'INSURANCE', url: 'https://example.com/policy.pdf', expiryDate: '2027-02-01', notes: null, expiringSoon: true, expired: false },
+    ],
+    contracts: [
+      { id: 1, buildingId: 1, supplierName: 'CleanCo', service: 'ניקיון', costAmount: 4200, costPeriod: 'MONTHLY', annualCost: 50400, renewalDate: '2027-03-01', noticePeriodDays: 30, noticeByDate: '2027-01-30', contact: null, notes: null, renewingSoon: true },
+    ],
+    announcements: [
+      { id: 1, buildingId: 1, title: 'אסיפת דיירים', body: 'האסיפה תתקיים בלובי ביום שלישי ב-20:00.', pinned: true, authorEmail: 'dana@example.com', authorName: 'דנה כהן', createdAt: '2026-12-28T00:00:00Z' },
+    ],
+    tasks: [
+      { id: 1, buildingId: 1, title: 'בדיקת מעלית שנתית', description: null, dueDate: '2027-01-20', recurrence: 'ANNUAL', status: 'OPEN', assignee: null, overdue: false, dueSoon: true },
+    ],
+    audit: [],
   };
 }

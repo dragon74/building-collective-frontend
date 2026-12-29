@@ -92,3 +92,18 @@ src/
    idle and Neon scales to zero; the login screen says so if it happens.
 
 Full stack steps (Neon, Google OAuth, Render) are in the backend README.
+
+## Market pack (2026-12-29)
+
+Hebrew/English UI (RTL/LTR, locale default) now also includes:
+onboarding for users with no buildings (create first building / accept
+pending invites, pilot pricing IL 399 NIS/mo / GB £99/mo, informational
+only — no payments), invite-link acceptance via `?invite=TOKEN`,
+per-building roles shown in the UI with admin gating, members & invites
+management with copyable invite links, sensitive-action audit view,
+votes & decisions, document register (links + expiry), supplier
+contracts (renewal/notice alerts), announcements, maintenance tasks,
+case timeline/comments/status/letter draft, indicative IL/GB
+defect-warranty deadline calculator, energy-bill CSV export, and an
+account page with JSON data export, account deletion, pricing and
+pilot terms/privacy text. No new build variables.
