@@ -4,6 +4,19 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>כוח קולקטיבי לבניין | Building Collective</title>
+    <script>
+      // Set lang/dir before first paint: saved choice wins, else browser locale.
+      (function () {
+        var saved = null;
+        try { saved = localStorage.getItem('bc_lang'); } catch (e) {}
+        var locales = navigator.languages && navigator.languages.length ? navigator.languages : [navigator.language || ''];
+        var hebrew = locales.some(function (l) { return l && l.toLowerCase().indexOf('he') === 0; });
+        var lang = saved === 'he' || saved === 'en' ? saved : hebrew ? 'he' : 'en';
+        document.documentElement.lang = lang;
+        document.documentElement.dir = lang === 'he' ? 'rtl' : 'ltr';
+        if (lang === 'en') document.title = 'Building Collective';
+      })();
+    </script>
   </head>
   <body>
     <div id="root"></div>
