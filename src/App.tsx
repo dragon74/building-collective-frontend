@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   BackendUnavailableError, GOOGLE_CLIENT_ID, UnauthorizedError, clearSession,
   deleteJson, downloadFile, fetchCaseActivity, fetchWarranty,
-  getStoredUser, getToken, loadAppData, loginWithGoogle, patchJson, postJson, putJson,
+  getStoredUser, getToken, loadAppData, loginWithGoogle, patchJson, postJson, putJson, warmUpBackend,
 } from './api';
 import type { WarrantyResult } from './api';
 import { STRINGS, detectLang, fill, localeOf, persistLang } from './i18n';
@@ -240,6 +240,10 @@ function LoginScreen({ t, lang, setLang, configured, onLogin, onDemo }: {
 }) {
   const buttonRef = useRef<HTMLDivElement>(null);
   const [errorKey, setErrorKey] = useState<'waking' | 'failed' | 'script' | null>(null);
+
+  // Wake the sleeping free-tier backend while the visitor is still on
+  // this screen, not after they click sign-in.
+  useEffect(() => { warmUpBackend(); }, []);
   const [busy, setBusy] = useState(false);
   const onLoginRef = useRef(onLogin);
   onLoginRef.current = onLogin;

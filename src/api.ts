@@ -91,6 +91,18 @@ export async function deleteJson(path: string): Promise<void> {
 
 export function getJsonPublic<T>(path: string): Promise<T> { return getJson<T>(path); }
 
+/**
+ * Start waking the free-tier backend as soon as the login screen opens,
+ * so the cold start (measured ~3 minutes on 2026-12-30) overlaps with the
+ * visitor reading the page and clicking Google sign-in, instead of
+ * starting only after the click. Fire-and-forget: failures are ignored,
+ * the real login/data calls report errors as before.
+ */
+export function warmUpBackend(): void {
+  if (!API_BASE) return;
+  fetch(`${API_BASE}/actuator/health`).catch(() => { /* waking only */ });
+}
+
 /** Download an authenticated file (CSV export / JSON export). */
 export async function downloadFile(path: string, filename: string): Promise<void> {
   const res = await fetch(`${API_BASE}${path}`, { headers: authHeaders() });
