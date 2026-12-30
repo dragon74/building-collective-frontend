@@ -1,8 +1,15 @@
 {
-  "name": "building-collective-frontend",
-  "compatibility_date": "2026-12-29",
-  "assets": {
-    "directory": "./dist",
-    "not_found_handling": "single-page-application"
-  }
+    "assets": {
+        "binding": "ASSETS",
+        "directory": "./dist",
+        "not_found_handling": "single-page-application"
+    },
+    "compatibility_date": "2026-12-29",
+    "main": "worker.js",
+    "name": "building-collective-frontend",
+    "triggers": {
+        "crons": [
+            "*/10 * * * *"
+        ]
+    }
 }
