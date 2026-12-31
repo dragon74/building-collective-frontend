@@ -39,6 +39,13 @@ const he = {
   loadFailed: 'שגיאה בטעינת הנתונים. נסו שוב.',
   footer: 'לא ייעוץ משפטי/הנדסי. מכתבים הם טיוטות לאישור הוועד/האגודה. המערכת לא מחזיקה כספי דיירים.',
   login: {
+    benefits: [
+      'ליקויי בנייה: דיווחים מכל הדירות מתקבצים לתיק אחד מול הקבלן, עם מועדי אחריות שלא מפספסים.',
+      'חשבונות חימום ואנרגיה: השוואה בין דירות ובניינים שחושפת חריגות — ראיה לערעור קולקטיבי.',
+      'החלטות בניין: הצבעות, מסמכים וחוזים במקום אחד, כדי שהוועד יפעל עם גיבוי של הדיירים.',
+    ],
+    pilot: 'המערכת בפיילוט: לא נגבה תשלום בתוך המערכת, ומחיר עתידי יאושר מראש מול הוועד.',
+    privacyShort: 'רק חברי הבניין רואים את נתוני הבניין שלהם. אפשר לייצא את הנתונים ולמחוק את החשבון בכל עת.',
     needGoogle: 'כדי להיכנס צריך חשבון Google. כל כניסה נרשמת ביומן הכניסות של המערכת.',
     connecting: 'מתחבר…',
     notConfigured: 'כניסת Google עדיין לא הוגדרה (חסר VITE_GOOGLE_CLIENT_ID). אפשר לצפות במצב הדגמה עם נתונים לדוגמה בלבד.',
@@ -252,6 +259,13 @@ const en: Dict = {
   loadFailed: 'Error loading data. Please try again.',
   footer: 'Not legal/engineering advice. Letters are drafts for committee/association approval. The system does not hold residents’ money.',
   login: {
+    benefits: [
+      'Construction defects: reports from every flat group into one case against the developer, with warranty deadlines you will not miss.',
+      'Heating and energy bills: comparison across flats and buildings exposes anomalies — evidence for a collective challenge.',
+      'Building decisions: votes, documents and contracts in one place, so the committee acts with residents behind it.',
+    ],
+    pilot: 'The system is in pilot: no payment is taken in the system, and any future price is agreed with the committee in advance.',
+    privacyShort: 'Only building members see their building’s data. You can export your data and delete your account at any time.',
     needGoogle: 'Sign in with a Google account. Every login is recorded in the system login log.',
     connecting: 'Connecting…',
     notConfigured: 'Google sign-in is not configured yet (missing VITE_GOOGLE_CLIENT_ID). You can view demo mode with sample data only.',

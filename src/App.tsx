@@ -284,6 +284,11 @@ function LoginScreen({ t, lang, setLang, configured, onLogin, onDemo }: {
         <LangToggle lang={lang} setLang={setLang} />
         <h1>{t.title}</h1>
         <p>{t.loginTagline}</p>
+        <ul className="login-benefits">
+          {t.login.benefits.map((b) => <li key={b}>{b}</li>)}
+        </ul>
+        <p className="login-note">{t.login.pilot}</p>
+        <p className="login-note">{t.login.privacyShort}</p>
         {configured ? (
           <>
             <p>{t.login.needGoogle}</p>
