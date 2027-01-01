@@ -145,8 +145,8 @@ const he = {
   },
   pricing: {
     heading: 'מחירים (פיילוט)',
-    il: 'ישראל: 399 ש״ח לחודש לבניין עם תיק פעיל (הקמה 499 ש״ח).',
-    gb: 'לונדון: £99 לחודש לבניין עם תיק פעיל.',
+    il: 'ישראל: 299 ש״ח חד־פעמי לתיק (נושא אחד מול גורם אחד). בלי מנוי חודשי.',
+    gb: 'לונדון: £199 חד־פעמי לתיק (נושא אחד מול גורם אחד). בלי מנוי חודשי.',
     note: 'בתקופת הפיילוט לא נגבה תשלום במערכת. המחיר הסופי יאושר מראש מול הוועד/האגודה.',
   },
   legal: {
@@ -365,8 +365,8 @@ const en: Dict = {
   },
   pricing: {
     heading: 'Pricing (pilot)',
-    il: 'Israel: 399 NIS/month per building with an active case (499 NIS setup).',
-    gb: 'London: £99/month per building with an active case.',
+    il: 'Israel: 299 NIS one-time per case (one issue, one counterparty). No monthly subscription.',
+    gb: 'London: £199 one-time per case (one issue, one counterparty). No monthly subscription.',
     note: 'No payment is taken in the system during the pilot. Final pricing is agreed with the committee/association in advance.',
   },
   legal: {
